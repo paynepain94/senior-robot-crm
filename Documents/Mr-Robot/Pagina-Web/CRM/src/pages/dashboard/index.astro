@@ -1,0 +1,56 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import DashboardTable from '../../components/DashboardTable';
+import { supabase } from '../../lib/supabase';
+
+// Check session server-side for double safety (middleware handles redirect but good to be safe)
+const accessToken = Astro.cookies.get('sb-access-token')?.value;
+const refreshToken = Astro.cookies.get('sb-refresh-token')?.value;
+
+if (!accessToken && !refreshToken) {
+  return Astro.redirect('/login');
+}
+
+// Fetch Leads ordered by date
+const { data: leads, error } = await supabase
+  .from('leads')
+  .select('*')
+  .order('created_at', { ascending: false });
+
+if (error) {
+  console.error("Error fetching leads:", error);
+}
+
+const initialLeads = leads || [];
+---
+
+<Layout title="Dashboard | Senior Robot">
+  <nav className="border-b border-gray-800 bg-gray-900/50 backdrop-blur-md sticky top-0 z-10">
+    <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+         <span class="text-emerald-500 font-bold text-xl tracking-tighter">Senior Robot</span>
+         <span class="text-gray-500 text-sm">/ CRM</span>
+      </div>
+      <div>
+        <button id="logout-btn" class="text-sm text-gray-400 hover:text-white transition-colors">
+          Cerrar Sesión
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+     <DashboardTable client:load initialLeads={initialLeads} />
+  </main>
+</Layout>
+
+<script>
+  import { supabase } from '../../lib/supabase';
+  
+  document.getElementById('logout-btn')?.addEventListener('click', async () => {
+    await supabase.auth.signOut();
+    document.cookie = 'sb-access-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    document.cookie = 'sb-refresh-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    window.location.href = '/login';
+  });
+</script>
